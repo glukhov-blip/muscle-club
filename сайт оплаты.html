@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Оплата подписки — MUSCLE CLUB</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Настройка палитры через CSS-переменные для переключения светлой (медь) и тёмной (красный) темы -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            bgBase: 'var(--bg-base)',
+            surface: 'var(--surface)',
+            surfaceHover: 'var(--surface-hover)',
+            borderSubtle: 'var(--border-subtle)',
+            textMain: 'var(--text-main)',
+            textMuted: 'var(--text-muted)',
+            onyx: 'var(--accent)',
+            onyxHover: 'var(--accent-hover)',
+            accent: 'var(--accent)',
+            accentHover: 'var(--accent-hover)',
+            accentSoft: 'var(--accent-soft)',
+            accentBorder: 'var(--accent-border)',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Светлая тема по умолчанию: тёплый графит + жжёная медь / янтарь */
+    :root {
+      --bg-base: #F7F5F2;
+      --surface: #FFFFFF;
+      --surface-hover: #F2EFEA;
+      --border-subtle: #E7E2DC;
+      --text-main: #1C1917;
+      --text-muted: #78716C;
+      --accent: #C25E00;
+      --accent-hover: #9A4A00;
+      --accent-soft: #FFF7ED;
+      --accent-border: #FED7AA;
+      --accent-glow: rgba(194, 94, 0, 0.12);
+      --header-bg: rgba(255, 255, 255, 0.85);
+      --checkbox-bg: #FFFFFF;
+      --checkbox-border: #D6D3D1;
+      --card-shadow: 0 10px 30px -10px rgba(28, 25, 23, 0.08);
+    }
+
+    /* Тёмная тема: глубокий графит + красный акцент */
+    [data-theme="dark"] {
+      --bg-base: #0E0D0D;
+      --surface: #161414;
+      --surface-hover: #211D1D;
+      --border-subtle: #2B2525;
+      --text-main: #F5F2F2;
+      --text-muted: #A39B9B;
+      --accent: #E11D48;
+      --accent-hover: #BE123C;
+      --accent-soft: rgba(225, 29, 72, 0.12);
+      --accent-border: rgba(225, 29, 72, 0.35);
+      --accent-glow: rgba(225, 29, 72, 0.16);
+      --header-bg: rgba(14, 13, 13, 0.85);
+      --checkbox-bg: #1D1A1A;
+      --checkbox-border: #443B3B;
+      --card-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.75);
+    }
+
+    body {
+      background-color: var(--bg-base);
+      color: var(--text-main);
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .theme-header {
+      background-color: var(--header-bg);
+    }
+
+    .theme-card-shadow {
+      box-shadow: var(--card-shadow);
+    }
+
+    /* Мягкая подсветка обязательных полей при попытке нажать кнопку раньше времени */
+    @keyframes gentleShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-4px); }
+      40% { transform: translateX(4px); }
+      60% { transform: translateX(-3px); }
+      80% { transform: translateX(3px); }
+    }
+
+    .shake-highlight {
+      animation: gentleShake 0.4s ease-in-out;
+      border-color: var(--accent) !important;
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    /* Плавное появление модального окна подтверждения оплаты */
+    @keyframes modalIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .modal-animate {
+      animation: modalIn 0.2s ease-out forwards;
+    }
+
+    /* Кастомный чекбокс */
+    .custom-checkbox {
+      background-color: var(--checkbox-bg);
+      border-color: var(--checkbox-border);
+    }
+    .custom-checkbox:checked {
+      background-color: var(--accent);
+      border-color: var(--accent);
+    }
+    .custom-checkbox:checked::after {
+      content: '';
+      position: absolute;
+      left: 5px;
+      top: 2px;
+      width: 5px;
+      height: 10px;
+      border: solid #FFFFFF;
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-onyx selection:text-white">
+
+  <!-- Тонкое фоновое свечение сверху -->
+  <div
+    class="pointer-events-none fixed inset-x-0 top-0 h-72 opacity-60 transition-all duration-300"
+    style="background: radial-gradient(ellipse 60% 50% at 50% -10%, var(--accent-glow), transparent);"
+  ></div>
+
+  <!-- 1. ШАПКА -->
+  <header class="theme-header relative z-10 w-full border-b border-borderSubtle backdrop-blur-md transition-colors duration-200">
+    <div class="mx-auto max-w-5xl px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
+      <!-- Аватар (вместо букв MC) и название клуба -->
+      <a href="#" class="flex items-center gap-2.5 group shrink-0">
+        <span class="relative w-9 h-9 rounded-lg overflow-hidden bg-onyx text-white flex items-center justify-center font-extrabold text-sm tracking-tight shadow-sm ring-1 ring-borderSubtle transition-transform group-hover:scale-105">
+          <img
+            src="./avatar.jpg"
+            alt="MUSCLE CLUB"
+            class="w-full h-full object-cover object-top"
+            onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
+          />
+          <span class="hidden">MC</span>
+        </span>
+        <span class="font-bold tracking-wide text-textMain text-sm sm:text-base uppercase">
+          MUSCLE CLUB
+        </span>
+      </a>
+
+      <!-- Правая часть шапки: бейдж заказа, язык (RU/KZ/EN), тема и поддержка -->
+      <div class="flex items-center gap-1.5 sm:gap-2.5">
+        <span
+          id="order-badge"
+          class="hidden items-center rounded-full border border-borderSubtle bg-bgBase px-3 py-1 text-xs font-medium text-textMuted"
+        >
+          <span data-i18n="orderPrefix">Заказ №</span><span id="order-id-text" class="ml-1 text-textMain font-semibold"></span>
+        </span>
+
+        <!-- Переключатель языка (RU / KZ / EN) -->
+        <div
+          id="lang-switcher"
+          class="inline-flex items-center rounded-xl border border-borderSubtle bg-surface p-0.5 text-[11px] sm:text-xs font-semibold"
+          role="group"
+          aria-label="Выбор языка"
+        >
+          <button type="button" data-lang="ru" class="lang-btn rounded-lg px-2 py-1.5 transition-colors bg-accentSoft text-accent">RU</button>
+          <button type="button" data-lang="kk" class="lang-btn rounded-lg px-2 py-1.5 transition-colors text-textMuted hover:text-textMain">KZ</button>
+          <button type="button" data-lang="en" class="lang-btn rounded-lg px-2 py-1.5 transition-colors text-textMuted hover:text-textMain">EN</button>
+        </div>
+
+        <!-- Переключатель темы (Светлая — медь / Тёмная — красный) -->
+        <button
+          type="button"
+          id="theme-toggle"
+          class="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-borderSubtle bg-surface text-textMain shadow-sm hover:bg-surfaceHover transition-colors"
+          aria-label="Переключить тему"
+          title="Переключить тему"
+        >
+          <!-- Луна (показывается в светлой теме) -->
+          <svg id="icon-moon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+          <!-- Солнце (показывается в тёмной теме) -->
+          <svg id="icon-sun" class="w-4 h-4 hidden text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="5"/>
+            <line x1="12" y1="1" x2="12" y2="3"/>
+            <line x1="12" y1="21" x2="12" y2="23"/>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+            <line x1="1" y1="12" x2="3" y2="12"/>
+            <line x1="21" y1="12" x2="23" y2="12"/>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+          </svg>
+        </button>
+
+        <a
+          id="support-link-header"
+          href="https://t.me/muscleclub_support_bot"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-2 rounded-xl border border-borderSubtle bg-surface px-2.5 sm:px-3.5 py-2 text-xs sm:text-sm font-medium text-textMain shadow-sm hover:bg-surfaceHover hover:border-textMuted/30 transition-colors"
+        >
+          <svg class="w-4 h-4 text-accent shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z"/>
+          </svg>
+          <span class="hidden sm:inline" data-i18n="support">Поддержка</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ОСНОВНОЙ КОНТЕНТ -->
+  <main class="relative z-10 flex-1 mx-auto w-full max-w-5xl px-4 sm:px-6 pt-6 pb-12 sm:pt-9 sm:pb-14">
+
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+
+      <!-- 2. ЛЕВАЯ КОЛОНКА (описание клуба) -->
+      <div class="lg:col-span-5 space-y-6">
+        <h1 data-i18n="heroTitle" class="text-3xl sm:text-4xl font-extrabold tracking-tight text-textMain leading-tight">
+          Доступ в закрытый клуб
+        </h1>
+
+        <!-- Блок «Что входит в клуб» — ровно 3 пункта -->
+        <div class="space-y-4">
+          <p data-i18n="includedLabel" class="text-xs font-semibold uppercase tracking-wider text-textMuted">
+            Что входит в клуб
+          </p>
+          <ul class="space-y-4">
+            <!-- Пункт 1 -->
+            <li class="flex items-start gap-3.5">
+              <span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-accentBorder bg-accentSoft text-accent">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                  <circle cx="9" cy="7" r="4"/>
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                </svg>
+              </span>
+              <div>
+                <p data-i18n="feat1Title" class="text-sm font-semibold text-textMain">Закрытое комьюнити</p>
+                <p data-i18n="feat1Desc" class="text-xs sm:text-sm text-textMuted leading-relaxed">Общение с единомышленниками, поддержка и мотивация каждый день</p>
+              </div>
+            </li>
+
+            <!-- Пункт 2 -->
+            <li class="flex items-start gap-3.5">
+              <span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-accentBorder bg-accentSoft text-accent">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+                </svg>
+              </span>
+              <div>
+                <p data-i18n="feat2Title" class="text-sm font-semibold text-textMain">База знаний</p>
+                <p data-i18n="feat2Desc" class="text-xs sm:text-sm text-textMuted leading-relaxed">Структурированные материалы по тренировкам, технике и питанию</p>
+              </div>
+            </li>
+
+            <!-- Пункт 3 -->
+            <li class="flex items-start gap-3.5">
+              <span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-accentBorder bg-accentSoft text-accent">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="23 7 16 12 23 17 23 7"/>
+                  <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+                </svg>
+              </span>
+              <div>
+                <p data-i18n="feat3Title" class="text-sm font-semibold text-textMain">Регулярные эфиры и разборы</p>
+                <p data-i18n="feat3Desc" class="text-xs sm:text-sm text-textMuted leading-relaxed">Ответы на вопросы участников и разбор сложных ситуаций</p>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- 3. ПРАВАЯ КОЛОНКА (карточка оформления подписки — строгая вертикальная иерархия) -->
+      <div class="lg:col-span-7">
+        <div class="theme-card-shadow rounded-2xl border border-borderSubtle bg-surface p-5 sm:p-8 flex flex-col transition-colors duration-200">
+
+          <!-- Заголовок карточки по центру -->
+          <div class="text-center mb-5">
+            <h2 data-i18n="choosePlan" class="text-base sm:text-lg font-bold text-textMain">Выберите срок подписки</h2>
+          </div>
+
+          <!-- Ползунок выбора валюты на 3 равные колонки (KZT / USD / EUR) -->
+          <div class="mb-6 w-full">
+            <div
+              id="currency-switcher"
+              role="radiogroup"
+              aria-label="Выбор валюты"
+              class="relative grid grid-cols-3 rounded-xl border border-borderSubtle bg-bgBase p-1 select-none"
+            >
+              <!-- Плавающий индикатор -->
+              <div
+                id="currency-indicator"
+                class="pointer-events-none absolute top-1 bottom-1 left-1 rounded-lg bg-surface border border-borderSubtle shadow-sm transition-transform duration-300 ease-out"
+                style="width: calc(33.333% - 2.67px);"
+              ></div>
+
+              <button
+                type="button"
+                data-currency="kzt"
+                class="currency-btn relative z-10 py-2 text-xs sm:text-sm font-semibold transition-colors duration-200 text-accent"
+              >
+                ₸ KZT
+              </button>
+              <button
+                type="button"
+                data-currency="usd"
+                class="currency-btn relative z-10 py-2 text-xs sm:text-sm font-semibold transition-colors duration-200 text-textMuted hover:text-textMain"
+              >
+                $ USD
+              </button>
+              <button
+                type="button"
+                data-currency="eur"
+                class="currency-btn relative z-10 py-2 text-xs sm:text-sm font-semibold transition-colors duration-200 text-textMuted hover:text-textMain"
+              >
+                € EUR
+              </button>
+            </div>
+          </div>
+
+          <!-- 3 карточки тарифов -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6 w-full" role="radiogroup" aria-label="Срок подписки">
+            <!-- 1 месяц -->
+            <button
+              type="button"
+              id="plan-btn-1m"
+              data-plan="1m"
+              class="plan-card relative flex flex-col items-start rounded-xl border p-4 text-left transition-all duration-200 border-borderSubtle bg-surface hover:border-textMuted/40"
+            >
+              <span data-i18n="plan1mLabel" class="text-sm font-semibold text-textMain">1 месяц</span>
+              <span class="mt-1.5 text-lg font-extrabold text-textMain whitespace-nowrap" id="plan-price-1m">15 900 ₸</span>
+              <span data-i18n="plan1mSub" class="mt-0.5 text-[11px] text-textMuted">Стандартный доступ</span>
+            </button>
+
+            <!-- 3 месяца (выбран по умолчанию) -->
+            <button
+              type="button"
+              id="plan-btn-3m"
+              data-plan="3m"
+              class="plan-card relative flex flex-col items-start rounded-xl border p-4 text-left transition-all duration-200 border-accent bg-accentSoft"
+            >
+              <span data-i18n="plan3mBadge" class="absolute -top-2.5 right-2.5 rounded-full bg-surface border border-accent/60 px-2 py-0.5 text-[10px] font-bold tracking-wide text-accent shadow-sm">
+                Выгода -25%
+              </span>
+              <span data-i18n="plan3mLabel" class="text-sm font-semibold text-textMain">3 месяца</span>
+              <span class="mt-1.5 text-lg font-extrabold text-textMain whitespace-nowrap" id="plan-price-3m">34 900 ₸</span>
+              <span data-i18n="plan3mSub" class="mt-0.5 text-[11px] text-textMuted">Оптимальный старт</span>
+            </button>
+
+            <!-- 6 месяцев -->
+            <button
+              type="button"
+              id="plan-btn-6m"
+              data-plan="6m"
+              class="plan-card relative flex flex-col items-start rounded-xl border p-4 text-left transition-all duration-200 border-borderSubtle bg-surface hover:border-textMuted/40"
+            >
+              <span data-i18n="plan6mBadge" class="absolute -top-2.5 right-2.5 rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold tracking-wide text-white shadow-sm">
+                Выгода -50%
+              </span>
+              <span data-i18n="plan6mLabel" class="text-sm font-semibold text-textMain">6 месяцев</span>
+              <span class="mt-1.5 text-lg font-extrabold text-textMain whitespace-nowrap" id="plan-price-6m">47 900 ₸</span>
+              <span data-i18n="plan6mSub" class="mt-0.5 text-[11px] text-textMuted">Максимум результата</span>
+            </button>
+          </div>
+
+          <!-- Обязательное поле контакта (отдельный полноширинный блок) -->
+          <div class="mb-5 w-full">
+            <label for="contact-input" class="block text-xs font-medium text-textMuted mb-2">
+              <span data-i18n="contactLabel">Ваш email (чек придёт на почту)</span> <span class="text-accent">*</span>
+            </label>
+            <input
+              id="contact-input"
+              type="email"
+              required
+              aria-required="true"
+              placeholder="name@example.com"
+              autocomplete="email"
+              class="w-full rounded-xl border border-borderSubtle bg-bgBase px-4 py-3 text-sm text-textMain placeholder:text-textMuted/60 focus:border-accent focus:bg-surface focus:outline-none focus:ring-2 focus:ring-accent/20 transition-all"
+            />
+          </div>
+
+          <!-- Большая вытянутая кнопка оплаты на всю ширину -->
+          <button
+            type="button"
+            id="pay-button"
+            aria-disabled="true"
+            class="w-full rounded-xl bg-onyx px-6 py-4 text-sm sm:text-base font-bold text-white transition-all duration-200 opacity-50 cursor-not-allowed flex items-center justify-center gap-2"
+          >
+            <span id="pay-button-text">Перейти к оплате — 34 900 ₸</span>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="5" y1="12" x2="19" y2="12"/>
+              <polyline points="12 5 19 12 12 19"/>
+            </svg>
+          </button>
+
+          <!-- Плашка согласия с прямыми ссылками на Google Диск (сразу ПОД кнопкой) -->
+          <div
+            id="agreement-box"
+            class="mt-3.5 w-full flex items-start gap-3 rounded-xl border border-borderSubtle bg-bgBase p-3.5 transition-all"
+          >
+            <div class="relative flex items-center mt-0.5">
+              <input
+                id="agreement-checkbox"
+                type="checkbox"
+                class="custom-checkbox relative h-5 w-5 shrink-0 cursor-pointer appearance-none rounded-md border transition-colors focus:outline-none focus:ring-2 focus:ring-accent/25"
+              />
+            </div>
+            <label for="agreement-checkbox" class="text-xs leading-relaxed text-textMuted cursor-pointer select-none">
+              <span data-i18n="agreePrefix">Я принимаю условия</span>
+              <a
+                href="https://docs.google.com/document/d/1x8QoC6URiyLVV71Fdq1041g5kqH80GtzXL2YXxMX8Yg/edit?usp=drive_link"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-i18n="offerLinkText"
+                class="text-textMain underline decoration-borderSubtle underline-offset-2 hover:text-accent hover:decoration-accent transition-colors"
+              >публичной оферты</a>
+              <span data-i18n="agreeAnd">и</span>
+              <a
+                href="https://docs.google.com/document/d/1GJ5lYwdVLPiOY8pO3I1XzxIa3jO9v81XW_Z8spUx-fs/edit?usp=sharing"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-i18n="privacyLinkText"
+                class="text-textMain underline decoration-borderSubtle underline-offset-2 hover:text-accent hover:decoration-accent transition-colors"
+              >политики конфиденциальности</a>
+            </label>
+          </div>
+
+          <!-- Спокойная подпись под плашкой чекбокса -->
+          <p data-i18n="afterPayNote" class="mt-3.5 text-center text-xs text-textMuted">
+            После оплаты ты автоматически получишь доступ в клуб через Telegram-бота
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 4. ПОДВАЛ (FOOTER) -->
+  <footer class="relative z-10 border-t border-borderSubtle bg-surface mt-auto transition-colors duration-200">
+    <div class="mx-auto max-w-5xl px-4 sm:px-6 py-8">
+      <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-6">
+        <!-- Реквизиты ИП Глухова -->
+        <div class="space-y-1 text-xs text-textMuted leading-relaxed">
+          <p class="font-semibold text-textMain">ИП Глухова</p>
+          <p>ИИН 050330601219</p>
+          <p>г. Алматы, Гагарина 41</p>
+          <p>
+            Email:
+            <a href="mailto:collab.muscle.nastya@gmail.com" class="text-textMain hover:text-accent transition-colors">
+              collab.muscle.nastya@gmail.com
+            </a>
+          </p>
+        </div>
+
+        <!-- Прямые внешние ссылки на документы (Google Диск) -->
+        <div class="flex flex-col sm:items-end gap-2 text-xs">
+          <a
+            href="https://docs.google.com/document/d/1x8QoC6URiyLVV71Fdq1041g5kqH80GtzXL2YXxMX8Yg/edit?usp=drive_link"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-i18n="footerOffer"
+            class="text-left sm:text-right text-textMuted hover:text-accent transition-colors"
+          >
+            Публичная оферта
+          </a>
+          <a
+            href="https://docs.google.com/document/d/1GJ5lYwdVLPiOY8pO3I1XzxIa3jO9v81XW_Z8spUx-fs/edit?usp=sharing"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-i18n="footerPrivacy"
+            class="text-left sm:text-right text-textMuted hover:text-accent transition-colors"
+          >
+            Политика конфиденциальности
+          </a>
+          <p class="mt-2 text-[11px] text-textMuted/70">
+            © <span id="current-year"></span> MUSCLE CLUB. <span data-i18n="rights">Все права защищены.</span>
+          </p>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- МОДАЛЬНОЕ ОКНО ПОДТВЕРЖДЕНИЯ ПЕРЕХОДА К ОПЛАТЕ (ЗАГЛУШКА АГРЕГАТОРА) -->
+  <div
+    id="checkout-modal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="checkout-modal-title"
+  >
+    <div class="modal-animate relative w-full max-w-md rounded-2xl border border-borderSubtle bg-surface p-6 shadow-2xl">
+<!-- ... existing code ... -->
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <button
+          type="button"
+          data-close-modal="checkout-modal"
+          data-i18n="modalBack"
+          class="flex-1 rounded-xl border border-borderSubtle bg-surface px-4 py-2.5 text-sm font-medium text-textMain hover:bg-surfaceHover transition-colors"
+        >
+          Вернуться
+        </button>
+        <a
+          id="real-payment-link"
+          href="#payment-aggregator"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-i18n="modalPay"
+          class="flex-1 rounded-xl bg-onyx px-4 py-2.5 text-center text-sm font-bold text-white hover:bg-onyxHover transition-colors"
+        >
+          Оплатить
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ЛОГИКА СТРАНИЦЫ -->
+  <script>
+    /**
+     * =========================================================================
+     * I18N — ПЕРЕВОДЫ ИНТЕРФЕЙСА (RU / KK / EN)
+     * =========================================================================
+     */
+    const I18N = {
+      ru: {
+        support: 'Поддержка',
+        orderPrefix: 'Заказ №',
+        heroTitle: 'Доступ в закрытый клуб',
+        includedLabel: 'Что входит в клуб',
+        feat1Title: 'Закрытое комьюнити',
+        feat1Desc: 'Общение с единомышленниками, поддержка и мотивация каждый день',
+        feat2Title: 'База знаний',
+        feat2Desc: 'Структурированные материалы по тренировкам, технике и питанию',
+        feat3Title: 'Регулярные эфиры и разборы',
+        feat3Desc: 'Ответы на вопросы участников и разбор сложных ситуаций',
+        choosePlan: 'Выберите срок подписки',
+        plan1mLabel: '1 месяц',
+        plan1mSub: 'Стандартный доступ',
+        plan3mLabel: '3 месяца',
+        plan3mSub: 'Оптимальный старт',
+        plan3mBadge: 'Выгода -25%',
+        plan6mLabel: '6 месяцев',
+        plan6mSub: 'Максимум результата',
+        plan6mBadge: 'Выгода -50%',
+        contactLabel: 'Ваш email (чек придёт на почту)',
+        contactPlaceholder: 'name@example.com',
+        payBtnPrefix: 'Перейти к оплате — ',
+        agreePrefix: 'Я принимаю условия',
+        offerLinkText: 'публичной оферты',
+        agreeAnd: 'и',
+        privacyLinkText: 'политики конфиденциальности',
+        afterPayNote: 'После оплаты ты автоматически получишь доступ в клуб через Telegram-бота',
+        footerOffer: 'Публичная оферта',
+        footerPrivacy: 'Политика конфиденциальности',
+        rights: 'Все права защищены.',
+        modalBack: 'Вернуться',
+        modalPay: 'Оплатить',
+      },
+      kk: {
+        support: 'Қолдау',
+        orderPrefix: 'Тапсырыс №',
+        heroTitle: 'Жабық клубқа қолжетімділік',
+        includedLabel: 'Клубқа не кіреді',
+        feat1Title: 'Жабық қауымдастық',
+        feat1Desc: 'Пікірлестермен қарым-қатынас, қолдау және күн сайынғы мотивация',
+        feat2Title: 'Білім базасы',
+        feat2Desc: 'Жаттығулар, техника және тамақтану бойынша жүйеленген материалдар',
+        feat3Title: 'Тұрақты эфирлер мен талдаулар',
+        feat3Desc: 'Қатысушылардың сұрақтарына жауап және күрделі жағдайларды талдау',
+        choosePlan: 'Жазылым мерзімін таңдаңыз',
+        plan1mLabel: '1 ай',
+        plan1mSub: 'Стандартты қолжетімділік',
+        plan3mLabel: '3 ай',
+        plan3mSub: 'Оңтайлы бастама',
+        plan3mBadge: 'Үнемдеу -25%',
+        plan6mLabel: '6 ай',
+        plan6mSub: 'Максималды нәтиже',
+        plan6mBadge: 'Үнемдеу -50%',
+        contactLabel: 'Сіздің email (түбіртек поштаға келеді)',
+        contactPlaceholder: 'name@example.com',
+        payBtnPrefix: 'Төлемге өту — ',
+        agreePrefix: 'Мен шарттарын қабылдаймын:',
+        offerLinkText: 'жария оферта',
+        agreeAnd: 'және',
+        privacyLinkText: 'құпиялылық саясаты',
+        afterPayNote: 'Төлемнен кейін Telegram-бот арқылы клубқа автоматты түрде кіресіз',
+        footerOffer: 'Жария оферта',
+        footerPrivacy: 'Құпиялылық саясаты',
+        rights: 'Барлық құқықтар қорғалған.',
+        modalBack: 'Оралу',
+        modalPay: 'Төлеу',
+      },
+      en: {
+        support: 'Support',
+        orderPrefix: 'Order #',
+        heroTitle: 'Private Club Access',
+        includedLabel: "What's included",
+        feat1Title: 'Private Community',
+        feat1Desc: 'Connect with like-minded members, get daily support and motivation',
+        feat2Title: 'Knowledge Base',
+        feat2Desc: 'Structured guides on training, technique, and nutrition',
+        feat3Title: 'Live Streams & Q&A',
+        feat3Desc: 'Regular live sessions, feedback, and answers to your questions',
+        choosePlan: 'Choose your plan',
+        plan1mLabel: '1 month',
+        plan1mSub: 'Standard access',
+        plan3mLabel: '3 months',
+        plan3mSub: 'Best start',
+        plan3mBadge: 'Save -25%',
+        plan6mLabel: '6 months',
+        plan6mSub: 'Maximum results',
+        plan6mBadge: 'Save -50%',
+        contactLabel: 'Your email (receipt will be sent here)',
+        contactPlaceholder: 'name@example.com',
+        payBtnPrefix: 'Proceed to payment — ',
+        agreePrefix: 'I accept the',
+        offerLinkText: 'Public Offer',
+        agreeAnd: 'and',
+        privacyLinkText: 'Privacy Policy',
+        afterPayNote: 'After payment, you will automatically receive club access via the Telegram bot',
+        footerOffer: 'Public Offer',
+        footerPrivacy: 'Privacy Policy',
+        rights: 'All rights reserved.',
+        modalBack: 'Back',
+        modalPay: 'Pay now',
+      },
+    };
+
+    /**
+     * =========================================================================
+     * CONFIG — ЦЕНЫ И ССЫЛКИ ПЛАТЁЖНОГО АГРЕГАТОРА ДЛЯ КАЖДОЙ СВЯЗКИ
+     * =========================================================================
+     */
+    const CONFIG = {
+      currencies: ['kzt', 'usd', 'eur'],
+      plans: {
+        '1m': {
+          prices: { kzt: '15 900 ₸', usd: '$39.9', eur: '€34.9' },
+          links: {
+            kzt: 'https://payment.example.com/pay?plan=1m&currency=kzt',
+            usd: 'https://payment.example.com/pay?plan=1m&currency=usd',
+            eur: 'https://payment.example.com/pay?plan=1m&currency=eur',
+          },
+        },
+        '3m': {
+          prices: { kzt: '34 900 ₸', usd: '$89.9', eur: '€79.9' },
+          links: {
+            kzt: 'https://payment.example.com/pay?plan=3m&currency=kzt',
+            usd: 'https://payment.example.com/pay?plan=3m&currency=usd',
+            eur: 'https://payment.example.com/pay?plan=3m&currency=eur',
+          },
+        },
+        '6m': {
+          prices: { kzt: '47 900 ₸', usd: '$119.9', eur: '€99.9' },
+          links: {
+            kzt: 'https://payment.example.com/pay?plan=6m&currency=kzt',
+            usd: 'https://payment.example.com/pay?plan=6m&currency=usd',
+            eur: 'https://payment.example.com/pay?plan=6m&currency=eur',
+          },
+        },
+      },
+    };
+
+    /**
+     * =========================================================================
+     * ИНИЦИАЛИЗАЦИЯ СОСТОЯНИЯ И ЭЛЕМЕНТОВ
+     * =========================================================================
+     */
+    let currentLang = 'ru';
+    try {
+      const savedLang = localStorage.getItem('mc_lang');
+      if (savedLang && I18N[savedLang]) currentLang = savedLang;
+    } catch (e) {}
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const orderId = urlParams.get('order_id');
+    const urlCurrency = (urlParams.get('currency') || '').toLowerCase();
+    const urlPlan = (urlParams.get('plan') || '').toLowerCase();
+
+    let selectedCurrency = CONFIG.currencies.includes(urlCurrency) ? urlCurrency : 'kzt';
+    let selectedPlanKey = CONFIG.plans[urlPlan] ? urlPlan : '3m';
+
+    const orderBadge = document.getElementById('order-badge');
+    const orderIdText = document.getElementById('order-id-text');
+    if (orderId && orderBadge && orderIdText) {
+      orderIdText.textContent = orderId;
+      orderBadge.classList.remove('hidden');
+      orderBadge.classList.add('inline-flex');
+    }
+
+    const yearEl = document.getElementById('current-year');
+    if (yearEl) yearEl.textContent = new Date().getFullYear();
+
+    const contactInput = document.getElementById('contact-input');
+    const agreementCheckbox = document.getElementById('agreement-checkbox');
+    const agreementBox = document.getElementById('agreement-box');
+    const payButton = document.getElementById('pay-button');
+    const payButtonTextEl = document.getElementById('pay-button-text');
+    const currencyIndicator = document.getElementById('currency-indicator');
+    const currencyButtons = document.querySelectorAll('.currency-btn');
+    const planButtons = document.querySelectorAll('.plan-card');
+    const checkoutModal = document.getElementById('checkout-modal');
+    const realPaymentLink = document.getElementById('real-payment-link');
+
+    /**
+     * =========================================================================
+     * ОБНОВЛЕНИЕ ЦЕН, КНОПКИ, ЯЗЫКА И ТЕМЫ
+     * =========================================================================
+     */
+    function updateSummaryUI() {
+      const formattedPrice = CONFIG.plans[selectedPlanKey].prices[selectedCurrency];
+      const prefix = I18N[currentLang].payBtnPrefix;
+      if (payButtonTextEl) {
+        payButtonTextEl.textContent = `${prefix}${formattedPrice}`;
+      }
+      if (realPaymentLink) {
+        const baseLink = CONFIG.plans[selectedPlanKey].links[selectedCurrency];
+        const params = new URLSearchParams();
+        if (orderId) params.set('order_id', orderId);
+        if (contactInput && contactInput.value.trim()) {
+          params.set('contact', contactInput.value.trim());
+        }
+        const query = params.toString();
+        realPaymentLink.href = query ? `${baseLink}&${query}` : baseLink;
+      }
+    }
+
+    function updateCurrencyUI(currencyCode) {
+      if (!CONFIG.currencies.includes(currencyCode)) return;
+      selectedCurrency = currencyCode;
+
+      const idx = CONFIG.currencies.indexOf(currencyCode);
+      if (currencyIndicator) {
+        currencyIndicator.style.transform = `translateX(${idx * 100}%)`;
+      }
+
+      currencyButtons.forEach((btn) => {
+        const isActive = btn.dataset.currency === currencyCode;
+        btn.classList.toggle('text-accent', isActive);
+        btn.classList.toggle('text-textMuted', !isActive);
+      });
+
+      ['1m', '3m', '6m'].forEach((planKey) => {
+        const priceEl = document.getElementById(`plan-price-${planKey}`);
+        if (priceEl) {
+          priceEl.textContent = CONFIG.plans[planKey].prices[currencyCode];
+        }
+      });
+
+      updateSummaryUI();
+    }
+
+    function updatePlanUI(planKey) {
+      if (!CONFIG.plans[planKey]) return;
+      selectedPlanKey = planKey;
+
+      planButtons.forEach((btn) => {
+        const isActive = btn.dataset.plan === planKey;
+        btn.classList.toggle('border-accent', isActive);
+        btn.classList.toggle('bg-accentSoft', isActive);
+        btn.classList.toggle('border-borderSubtle', !isActive);
+        btn.classList.toggle('bg-surface', !isActive);
+      });
+
+      updateSummaryUI();
+    }
+
+    function applyLanguage(lang) {
+      if (!I18N[lang]) return;
+      currentLang = lang;
+      try { localStorage.setItem('mc_lang', lang); } catch (e) {}
+      document.documentElement.lang = lang;
+
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.dataset.i18n;
+        if (I18N[lang][key]) {
+          el.textContent = I18N[lang][key];
+        }
+      });
+
+      if (contactInput) {
+        contactInput.placeholder = I18N[lang].contactPlaceholder;
+      }
+
+      document.querySelectorAll('.lang-btn').forEach((btn) => {
+        const isActive = btn.dataset.lang === lang;
+        btn.classList.toggle('bg-accentSoft', isActive);
+        btn.classList.toggle('text-accent', isActive);
+        btn.classList.toggle('text-textMuted', !isActive);
+      });
+
+      updateSummaryUI();
+    }
+
+    const themeToggle = document.getElementById('theme-toggle');
+    const iconMoon = document.getElementById('icon-moon');
+    const iconSun = document.getElementById('icon-sun');
+
+    function applyTheme(theme) {
+      const isDark = theme === 'dark';
+      if (isDark) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+      }
+      if (iconMoon) iconMoon.classList.toggle('hidden', isDark);
+      if (iconSun) iconSun.classList.toggle('hidden', !isDark);
+      try { localStorage.setItem('mc_theme', theme); } catch (e) {}
+    }
+
+    /**
+     * =========================================================================
+     * ВАЛИДАЦИЯ КОНТАКТА, ЧЕКБОКСА И КНОПКИ ОПЛАТЫ
+     * =========================================================================
+     */
+    function isFormValid() {
+      const hasContact = contactInput && contactInput.value.trim().length >= 3;
+      const isAgreed = agreementCheckbox && agreementCheckbox.checked;
+      return hasContact && isAgreed;
+    }
+
+    function updatePayButtonState() {
+      if (!payButton) return;
+      const valid = isFormValid();
+      payButton.setAttribute('aria-disabled', valid ? 'false' : 'true');
+      payButton.classList.toggle('opacity-50', !valid);
+      payButton.classList.toggle('cursor-not-allowed', !valid);
+      payButton.classList.toggle('hover:bg-onyxHover', valid);
+      updateSummaryUI();
+    }
+
+    function triggerShake(el) {
+      if (!el) return;
+      el.classList.remove('shake-highlight');
+      void el.offsetWidth;
+      el.classList.add('shake-highlight');
+      setTimeout(() => el.classList.remove('shake-highlight'), 600);
+    }
+
+    /**
+     * =========================================================================
+     * ПРИВЯЗКА СОБЫТИЙ
+     * =========================================================================
+     */
+    currencyButtons.forEach((btn) => {
+      btn.addEventListener('click', () => updateCurrencyUI(btn.dataset.currency));
+    });
+
+    planButtons.forEach((btn) => {
+      btn.addEventListener('click', () => updatePlanUI(btn.dataset.plan));
+    });
+
+    document.querySelectorAll('.lang-btn').forEach((btn) => {
+      btn.addEventListener('click', () => applyLanguage(btn.dataset.lang));
+    });
+
+    if (themeToggle) {
+      themeToggle.addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+        applyTheme(current === 'dark' ? 'light' : 'dark');
+      });
+    }
+
+    if (contactInput) {
+      contactInput.addEventListener('input', updatePayButtonState);
+    }
+
+    if (agreementCheckbox) {
+      agreementCheckbox.addEventListener('change', updatePayButtonState);
+    }
+
+    if (payButton) {
+      payButton.addEventListener('click', () => {
+        const hasContact = contactInput && contactInput.value.trim().length >= 3;
+        const isAgreed = agreementCheckbox && agreementCheckbox.checked;
+
+        if (!hasContact) {
+          triggerShake(contactInput);
+          contactInput.focus();
+          return;
+        }
+        if (!isAgreed) {
+          triggerShake(agreementBox);
+          return;
+        }
+
+        updateSummaryUI();
+        if (checkoutModal) {
+          checkoutModal.classList.remove('hidden');
+          checkoutModal.classList.add('flex');
+        }
+      });
+    }
+
+    document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const modal = document.getElementById(btn.dataset.closeModal);
+        if (modal) {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+      });
+    });
+
+    if (checkoutModal) {
+      checkoutModal.addEventListener('click', (e) => {
+        if (e.target === checkoutModal) {
+          checkoutModal.classList.add('hidden');
+          checkoutModal.classList.remove('flex');
+        }
+      });
+    }
+
+    // Первичный рендер
+    let savedTheme = 'light';
+    try { savedTheme = localStorage.getItem('mc_theme') || 'light'; } catch (e) {}
+    applyTheme(savedTheme);
+    updateCurrencyUI(selectedCurrency);
+    updatePlanUI(selectedPlanKey);
+    applyLanguage(currentLang);
+    updatePayButtonState();
+  </script>
+</body>
+</html>
